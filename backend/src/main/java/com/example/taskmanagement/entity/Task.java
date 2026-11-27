@@ -1,6 +1,7 @@
 package com.example.taskmanagement.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -39,9 +40,11 @@ public class Task {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
-    // 仮: 型・長さ(20)は仮の設定。固定の 4 種類の値は未決定のため、値の制限は、まだ行わない
+    // DB には、内部値の文字列(today など)で保存する。Java では TaskCategory として扱い、4 種類以外は持てない。
+    // 型・長さ(20)は仮の設定のまま。DB の CHECK 制約は、今回の範囲外(docs/database-design.md 7.3 章)
+    @Convert(converter = TaskCategoryConverter.class)
     @Column(name = "category", nullable = false, length = 20)
-    private String category;
+    private TaskCategory category;
 
     @Column(name = "position", nullable = false)
     private Integer position;
@@ -57,7 +60,7 @@ public class Task {
         // JPA 用
     }
 
-    public Task(User user, String title, String memo, LocalDate dueDate, String category, Integer position) {
+    public Task(User user, String title, String memo, LocalDate dueDate, TaskCategory category, Integer position) {
         this.user = user;
         this.title = title;
         this.memo = memo;
@@ -86,7 +89,7 @@ public class Task {
         return dueDate;
     }
 
-    public String getCategory() {
+    public TaskCategory getCategory() {
         return category;
     }
 
