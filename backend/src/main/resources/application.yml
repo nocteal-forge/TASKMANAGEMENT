@@ -8,6 +8,12 @@ spring:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
+  # JSON の受け取りを、厳格にする(docs/tech-stack.md 10.3 章)。実測で、既定では、未知の項目が、黙って無視されることを確認した。
+  # (数値を文字列に自動変換しない設定は、web/JacksonStrictConfig.java)
+  jackson:
+    deserialization:
+      # 未知の項目(userId、position の送信や、タイプミス)を、黙って無視せず、400 にする
+      fail-on-unknown-properties: true
   jpa:
     hibernate:
       # テーブルは作らない。Entity と実際のテーブルが一致するかだけを検査する。
