@@ -1,9 +1,9 @@
 # DB 設計(データ設計・ER 図)
 
-最終更新: 2026-11-24
+最終更新: 2026-12-04
 
 - 設計の状態: **完了(承認済み)**
-- 実装の状態(試行): backend/ に試行環境(Java 25 / Spring Boot 4.0.10 / Gradle 9.9.2 / PostgreSQL 17 / Docker Compose)を作成済み(2026-11-22 時点。ビルド、PostgreSQL の起動、テーブルと制約の作成、再起動後の維持、Spring Boot からの DB 接続は確認済み。Hibernate の `validate` の成功は、ユーザーが報告した起動ログと設定値にもとづく判断で、起動ログ全文は未確認。Repository 経由のデータの読み書き、`DEFERRABLE` の動作、起動テストは未検証。API、Controller、Service、認証、タスク登録機能は未実装)。frontend/ に初期環境(React / Vite / JavaScript / npm / CSS Modules)を作成済み(2026-11-21 時点。ビルドと開発サーバーの起動、ブラウザでの初期画面の表示は確認済み。タスク管理の機能、API 連携、認証は未実装)。画面モックは prototype/ にもある。これらは試行であり、技術の採用確定ではない
+- 実装の状態(試行): backend/ に試行環境(Java 25 / Spring Boot 4.0.10 / Gradle 9.9.2 / PostgreSQL 17 / Docker Compose)を作成済み(2026-11-22 時点。ビルド、PostgreSQL の起動、テーブルと制約の作成、再起動後の維持、Spring Boot からの DB 接続は確認済み。Hibernate の `validate` の成功は、ユーザーが報告した起動ログと設定値にもとづく判断で、起動ログ全文は未確認。`DEFERRABLE` の動作、起動テストは未検証)。2026-12-02 に、タスク登録(POST /api/tasks)と個別取得(GET /api/tasks/{id})の API と、開発用の暫定ユーザー(dev プロファイルのみ)を、試行として実装した(コミット b9885d6)。DB を使わない自動テスト 63 件が成功し(12/2)、実 DB を使った手動確認 6 項目(登録、個別取得、不正入力 4 件)が成功した(12/2)。DB を使う自動統合テストと、実 DB での同時登録競合テストは、未実施。一覧取得、更新、削除、分類移動、並び替え、認証は、未実装。frontend/ に初期環境(React / Vite / JavaScript / npm / CSS Modules)を作成済み(2026-11-21 時点。ビルドと開発サーバーの起動、ブラウザでの初期画面の表示は確認済み。タスク管理の機能、API 連携、認証は未実装)。画面モックは prototype/ にもある。これらは試行であり、技術の採用確定ではない
 
 要件は [requirements.md](requirements.md)、画面は [screen-design.md](screen-design.md) を正とする。ラベルは同じ(【確定】=承認済み / 【提案】=承認待ち / 【未決定】=要検討)。
 
@@ -133,7 +133,7 @@ erDiagram
 | --- | --- |
 | `backend/src/main/resources/schema.sql` | テーブルと制約の定義(SQL) |
 | `backend/src/main/java/com/example/taskmanagement/entity/User.java`、`Task.java` | Entity。講義の Task.java は使わず、この文書の定義に合わせて作成 |
-| `backend/src/main/java/com/example/taskmanagement/repository/UserRepository.java`、`TaskRepository.java` | Repository(Spring Data JPA)。独自の検索は、まだない |
+| `backend/src/main/java/com/example/taskmanagement/repository/UserRepository.java`、`TaskRepository.java` | Repository(Spring Data JPA)。独自の検索(2026-12-02 時点): 分類ごとの position の最大値の取得、id と利用者での取得、利用者の行のロック付き取得、暫定ユーザーの作成(存在しなければ) |
 | `docker-compose.yml`(プロジェクトのルート) | 開発用の PostgreSQL 17。接続情報は環境変数から読む(Git に入れない) |
 | `backend/src/main/resources/application.yml` | DB の接続設定(環境変数の参照のみ) |
 
@@ -163,7 +163,7 @@ erDiagram
 | category の内部値(試行) | schema.sql は変更しない(`varchar(20)` のまま)。アプリ側の `TaskCategory`(列挙型)で、`today` / `tomorrow` / `this_week` / `completed` の 4 種類だけを受け付ける。表示順は、アプリ側で管理する | 【提案】(試行実装方針・承認済み) | 値の名前は、試行用(2026-11-24 に承認)。上の「category の型・長さ」「category の値の限定」の未決定の行は、変えない。DB の CHECK 制約の追加は、今回の範囲外。詳細は [tech-stack.md](tech-stack.md) 10.4 章 |
 | 競合検知の方針 | schema.sql は変更しない。条件付き UPDATE(`WHERE id = ? AND user_id = ? AND updated_at = ?`)で、確認と更新を 1 つの SQL 文で行う。`@Version` には置き換えない | 【提案】(試行実装方針・承認済み) | 確定仕様(競合の検知に `updated_at` を使う。[tech-stack.md](tech-stack.md) 3 章)を実現する方法。複数行を更新する、分類移動・並び替えの競合検知は、Phase 3 で設計する。詳細は tech-stack.md 10.7 章 |
 | updated_at の時刻の生成方法 | 未定(現在は、DB の既定値 `now()` だけで、更新時の生成は、未実装) | 【未決定】 | `now()` はトランザクションの開始時刻を返す。更新後の値が、更新前の値より、確実に新しくなる方法を、時刻の精度・同一時刻での更新・時計の逆行も含めて検討する。Phase 2 の開始前に提案する |
-| 暫定ユーザー(開発環境のみ) | users テーブルの定義は変更しない。開発用の暫定ユーザーの行を、`dev` プロファイルでのみ、起動時に存在を確認して作成する方式が、採用候補。`password_hash` は、正式なログインに使えない値にする | 【提案】(試行実装方針・承認済み) | **作成は、Phase 1 の開始時に、別途承認を得る(まだ作成していない)**。認証の実装時に撤去する。詳細は tech-stack.md 10.5 章 |
+| 暫定ユーザー(開発環境のみ) | users テーブルの定義は変更しない。開発用の暫定ユーザーの行を、`dev` プロファイルでのみ、起動時に存在を確認して作成する方式が、採用候補。`password_hash` は、正式なログインに使えない値にする | 【提案】(試行実装方針・承認済み) | 作成済み(2026-12-04 記録。`login_id` は `dev-local-user`。起動時に、存在を確認し、無ければ作成する)。認証の実装時に撤去する。詳細は tech-stack.md 10.5 章 |
 
 ### 7.4 テーブルの作り方(試行)
 
@@ -183,8 +183,14 @@ erDiagram
 - 確認済み(起動ログの、ユーザーの報告にもとづく。起動ログ全文は、未確認): `Initialized JPA EntityManagerFactory` と `Started TaskmanagementApplication` が出たこと。これらと、事前調査で確認した設定値(`ddl-auto: validate`、Entity と schema.sql の型の対応)から、`ddl-auto: validate`(Entity とテーブルの一致の検査)が成功したと判断している
 - 未検証:
   - `DEFERRABLE` の動作(並び替え時の一時的な番号重複を、トランザクション内で許せるか)
-  - Repository 経由のデータの読み書き
   - `validate` が、不一致を実際に検出して失敗すること(意図的に壊す検証は、していない)
   - コンテナを作り直した場合の、データの維持
 - 保留: `TaskmanagementApplicationTests`(アプリの起動テスト)。テスト用 DB の方式が未決定のため。未実施
+
+### 7.6 実装状況の追記(2026-12-04 の記録。確認の実施日は 2026-12-02)
+
+- 確認済み(実 DB を使った手動確認 6 項目): Repository 経由で、タスクを 1 件登録し(`tasks` が 5 件から 6 件に増えた)、登録したタスクを取得できること。`created_at` と `updated_at` は、DB が付けた値で、API の応答と一致した。不正な入力 4 件は、保存されなかった(採番も進まなかった)
+- DB を使わない自動テスト: 63 件が成功(2026-12-02)
+- 未実施: DB を使う自動統合テスト、実 DB での同時登録の競合テスト。未検証: `DEFERRABLE` の動作、コンテナを作り直した場合のデータの維持
+- 登録時の position は、利用者の行のロックと、「最大値 + 1」で決め、複合ユニーク制約を最後の防衛線にする(試行。[tech-stack.md](tech-stack.md) 10.3 章)。DB のスキーマ(schema.sql)は、変更していない
 - 未実装: API、Controller、Service、認証、タスク登録機能(Entity と Repository の雛形、接続の確認までで、機能は、まだ無い)
