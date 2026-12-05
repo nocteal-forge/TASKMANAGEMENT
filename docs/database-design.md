@@ -1,9 +1,9 @@
 # DB 設計(データ設計・ER 図)
 
-最終更新: 2026-12-04
+最終更新: 2026-12-05
 
 - 設計の状態: **完了(承認済み)**
-- 実装の状態(試行): backend/ に試行環境(Java 25 / Spring Boot 4.0.10 / Gradle 9.9.2 / PostgreSQL 17 / Docker Compose)を作成済み(2026-11-22 時点。ビルド、PostgreSQL の起動、テーブルと制約の作成、再起動後の維持、Spring Boot からの DB 接続は確認済み。Hibernate の `validate` の成功は、ユーザーが報告した起動ログと設定値にもとづく判断で、起動ログ全文は未確認。`DEFERRABLE` の動作、起動テストは未検証)。2026-12-02 に、タスク登録(POST /api/tasks)と個別取得(GET /api/tasks/{id})の API と、開発用の暫定ユーザー(dev プロファイルのみ)を、試行として実装した(コミット b9885d6)。DB を使わない自動テスト 63 件が成功し(12/2)、実 DB を使った手動確認 6 項目(登録、個別取得、不正入力 4 件)が成功した(12/2)。DB を使う自動統合テストと、実 DB での同時登録競合テストは、未実施。一覧取得、更新、削除、分類移動、並び替え、認証は、未実装。frontend/ に初期環境(React / Vite / JavaScript / npm / CSS Modules)を作成済み(2026-11-21 時点。ビルドと開発サーバーの起動、ブラウザでの初期画面の表示は確認済み。タスク管理の機能、API 連携、認証は未実装)。画面モックは prototype/ にもある。これらは試行であり、技術の採用確定ではない
+- 実装の状態(試行): backend/ に試行環境(Java 25 / Spring Boot 4.0.10 / Gradle 9.9.2 / PostgreSQL 17 / Docker Compose)を作成済み(2026-11-22 時点。ビルド、PostgreSQL の起動、テーブルと制約の作成、再起動後の維持、Spring Boot からの DB 接続は確認済み。Hibernate の `validate` の成功は、ユーザーが報告した起動ログと設定値にもとづく判断で、起動ログ全文は未確認。`DEFERRABLE` の動作、起動テストは未検証)。2026-12-02 に、タスク登録(POST /api/tasks)と個別取得(GET /api/tasks/{id})の API と、開発用の暫定ユーザー(dev プロファイルのみ)を、試行として実装した(コミット b9885d6)。DB を使わない自動テスト 63 件が成功し(12/2)、実 DB を使った手動確認 6 項目(登録、個別取得、不正入力 4 件)が成功した(12/2)。DB を使う自動統合テストと、実 DB での同時登録競合テストは、未実施。2026-12-05 に、一覧取得(GET /api/tasks。4 分類にまとめて返す)を追加した。DB を使わない自動テスト 68 件が成功し(スキップ 1 件、失敗 0 件。12/5)、実 DB での動作確認 8 項目が合格した(12/5)。実際の SQL 実行回数、複数利用者間のデータ分離の実 DB 検証、フロントエンドとの連携は、未検証。更新、削除、分類移動、並び替え、認証は、未実装。frontend/ に初期環境(React / Vite / JavaScript / npm / CSS Modules)を作成済み(2026-11-21 時点。ビルドと開発サーバーの起動、ブラウザでの初期画面の表示は確認済み。タスク管理の機能、API 連携、認証は未実装)。画面モックは prototype/ にもある。これらは試行であり、技術の採用確定ではない
 
 要件は [requirements.md](requirements.md)、画面は [screen-design.md](screen-design.md) を正とする。ラベルは同じ(【確定】=承認済み / 【提案】=承認待ち / 【未決定】=要検討)。
 
@@ -133,7 +133,7 @@ erDiagram
 | --- | --- |
 | `backend/src/main/resources/schema.sql` | テーブルと制約の定義(SQL) |
 | `backend/src/main/java/com/example/taskmanagement/entity/User.java`、`Task.java` | Entity。講義の Task.java は使わず、この文書の定義に合わせて作成 |
-| `backend/src/main/java/com/example/taskmanagement/repository/UserRepository.java`、`TaskRepository.java` | Repository(Spring Data JPA)。独自の検索(2026-12-02 時点): 分類ごとの position の最大値の取得、id と利用者での取得、利用者の行のロック付き取得、暫定ユーザーの作成(存在しなければ) |
+| `backend/src/main/java/com/example/taskmanagement/repository/UserRepository.java`、`TaskRepository.java` | Repository(Spring Data JPA)。独自の検索(2026-12-02 時点): 分類ごとの position の最大値の取得、id と利用者での取得、利用者の行のロック付き取得、暫定ユーザーの作成(存在しなければ)、利用者の全タスクの取得(position の昇順。一覧用。2026-12-05 追加) |
 | `docker-compose.yml`(プロジェクトのルート) | 開発用の PostgreSQL 17。接続情報は環境変数から読む(Git に入れない) |
 | `backend/src/main/resources/application.yml` | DB の接続設定(環境変数の参照のみ) |
 
@@ -193,4 +193,5 @@ erDiagram
 - DB を使わない自動テスト: 63 件が成功(2026-12-02)
 - 未実施: DB を使う自動統合テスト、実 DB での同時登録の競合テスト。未検証: `DEFERRABLE` の動作、コンテナを作り直した場合のデータの維持
 - 登録時の position は、利用者の行のロックと、「最大値 + 1」で決め、複合ユニーク制約を最後の防衛線にする(試行。[tech-stack.md](tech-stack.md) 10.3 章)。DB のスキーマ(schema.sql)は、変更していない
+- 一覧取得(2026-12-05): 利用者の全タスクを、position の昇順で取得し、分類ごとにまとめる(書き込みなし。schema.sql の変更なし)。実 DB での動作確認(`GET` 1 回)で、`tasks` 6 件を取得でき、確認前後の DB のダンプが完全に一致した。実際の SQL の実行回数と、複数利用者間のデータ分離の実 DB での検証は、未検証
 - 未実装: API、Controller、Service、認証、タスク登録機能(Entity と Repository の雛形、接続の確認までで、機能は、まだ無い)

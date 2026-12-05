@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.taskmanagement.auth.CurrentUserProvider;
@@ -20,6 +21,8 @@ import com.example.taskmanagement.repository.UserRepository;
 import com.example.taskmanagement.validation.TaskInputValidator;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -135,5 +138,48 @@ class TaskServiceTest {
         when(taskRepository.findByIdAndUserId(5L, USER_ID)).thenReturn(Optional.empty());
 
         assertThrows(TaskNotFoundException.class, () -> service.get(5L));
+    }
+
+    @Test
+    @DisplayName("一覧: タスクが 0 件でも、4 分類すべてのキーがあり、すべて空のリスト。キーは表示順")
+    void listReturnsFourEmptyCategories() {
+        when(currentUserProvider.currentUserId()).thenReturn(USER_ID);
+        when(taskRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+
+        Map<String, List<TaskResponse>> result = service.list();
+
+        assertEquals(List.of("today", "tomorrow", "this_week", "completed"), List.copyOf(result.keySet()));
+        result.values().forEach(tasks -> assertEquals(List.of(), tasks));
+    }
+
+    @Test
+    @DisplayName("一覧: タスクが正しい分類に入り、各分類の中は、Repository から来た順(position の昇順)のまま")
+    void listGroupsByCategoryKeepingOrder() {
+        when(currentUserProvider.currentUserId()).thenReturn(USER_ID);
+        when(taskRepository.findAllByUserId(USER_ID)).thenReturn(List.of(
+                new Task(user, "今日の 1", null, null, TaskCategory.TODAY, 1),
+                new Task(user, "明日の 1", null, null, TaskCategory.TOMORROW, 1),
+                new Task(user, "今日の 2", null, null, TaskCategory.TODAY, 2),
+                new Task(user, "完了の 1", null, null, TaskCategory.COMPLETED, 1)));
+
+        Map<String, List<TaskResponse>> result = service.list();
+
+        assertEquals(List.of("今日の 1", "今日の 2"), result.get("today").stream().map(TaskResponse::title).toList());
+        assertEquals(List.of("明日の 1"), result.get("tomorrow").stream().map(TaskResponse::title).toList());
+        assertEquals(List.of(), result.get("this_week"));
+        assertEquals(List.of("完了の 1"), result.get("completed").stream().map(TaskResponse::title).toList());
+        assertEquals(List.of(1, 2), result.get("today").stream().map(TaskResponse::position).toList());
+    }
+
+    @Test
+    @DisplayName("一覧: 現在の利用者の id だけで検索する(ほかの検索は、しない)")
+    void listSearchesByCurrentUserOnly() {
+        when(currentUserProvider.currentUserId()).thenReturn(USER_ID);
+        when(taskRepository.findAllByUserId(USER_ID)).thenReturn(List.of());
+
+        service.list();
+
+        verify(taskRepository).findAllByUserId(USER_ID);
+        verifyNoMoreInteractions(taskRepository);
     }
 }

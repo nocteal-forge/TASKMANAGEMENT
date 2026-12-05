@@ -5,6 +5,8 @@ import com.example.taskmanagement.dto.TaskResponse;
 import com.example.taskmanagement.service.TaskService;
 import com.example.taskmanagement.validation.TaskInputValidator;
 import java.net.URI;
+import java.util.List;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,6 +44,15 @@ public class TaskController {
         return ResponseEntity
                 .created(URI.create("/api/tasks/" + response.id()))     // Location ヘッダー
                 .body(response);
+    }
+
+    /**
+     * タスク一覧(GET /api/tasks)。現在の利用者のタスクを、4 分類にまとめて返す。
+     * 0 件でも 200(4 分類とも空のリスト)。
+     */
+    @GetMapping
+    public Map<String, List<TaskResponse>> list() {
+        return taskService.list();
     }
 
     /**

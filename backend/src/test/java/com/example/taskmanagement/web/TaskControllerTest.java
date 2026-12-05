@@ -30,6 +30,8 @@ import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.exception.ConstraintViolationException;
@@ -273,6 +275,48 @@ class TaskControllerTest {
                     .andExpect(jsonPath("$.code").value("INVALID_ID"));
         }
         verifyNoInteractions(taskService);
+    }
+
+    // ---- 一覧 ----
+
+    @Test
+    @DisplayName("一覧: 200 と、4 分類のキー・タスクの全項目(8 項目)。userId は出ない")
+    void listReturns200WithAllFields() throws Exception {
+        when(taskService.list()).thenReturn(Map.of(
+                "today", List.of(response(1, "請求書", "A 社宛て", LocalDate.of(2026, 12, 5), "today", 1)),
+                "tomorrow", List.of(),
+                "this_week", List.of(),
+                "completed", List.of()));
+
+        mockMvc.perform(get("/api/tasks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.today[0].id").value(1))
+                .andExpect(jsonPath("$.today[0].title").value("請求書"))
+                .andExpect(jsonPath("$.today[0].memo").value("A 社宛て"))
+                .andExpect(jsonPath("$.today[0].dueDate").value("2026-12-05"))
+                .andExpect(jsonPath("$.today[0].category").value("today"))
+                .andExpect(jsonPath("$.today[0].position").value(1))
+                .andExpect(jsonPath("$.today[0].createdAt").value("2026-11-25T01:23:45.678901Z"))
+                .andExpect(jsonPath("$.today[0].updatedAt").value("2026-11-25T01:23:45.678901Z"))
+                .andExpect(jsonPath("$.today[0].userId").doesNotExist())
+                .andExpect(jsonPath("$.tomorrow").isEmpty())
+                .andExpect(jsonPath("$.this_week").isEmpty())
+                .andExpect(jsonPath("$.completed").isEmpty());
+    }
+
+    @Test
+    @DisplayName("一覧: 全タスクが 0 件でも 200。4 分類とも空の配列")
+    void listReturns200WhenNoTasks() throws Exception {
+        when(taskService.list()).thenReturn(Map.of(
+                "today", List.of(), "tomorrow", List.of(), "this_week", List.of(), "completed", List.of()));
+
+        mockMvc.perform(get("/api/tasks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.today").isArray())
+                .andExpect(jsonPath("$.today").isEmpty())
+                .andExpect(jsonPath("$.tomorrow").isEmpty())
+                .andExpect(jsonPath("$.this_week").isEmpty())
+                .andExpect(jsonPath("$.completed").isEmpty());
     }
 
     // ---- その他のエラー ----

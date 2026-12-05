@@ -10,6 +10,10 @@ import com.example.taskmanagement.repository.TaskRepository;
 import com.example.taskmanagement.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -84,5 +88,28 @@ public class TaskService {
         Task task = taskRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(TaskNotFoundException::new);
         return TaskResponse.from(task);
+    }
+
+    /**
+     * 現在の利用者のタスクを、4 分類にまとめて返す。タスクが無い分類も、空のリストで返す。
+     *
+     * @return キー: 分類の内部値("today" など)。値: その分類のタスク(position の昇順)
+     */
+    @Transactional(readOnly = true)
+    public Map<String, List<TaskResponse>> list() {
+        Long userId = currentUserProvider.currentUserId();
+
+        // 1. 4 分類すべての「空の入れ物」を、先に作る(タスクが無い分類も、空のリストで返すため)
+        Map<String, List<TaskResponse>> grouped = new LinkedHashMap<>();
+        for (TaskCategory category : TaskCategory.values()) {
+            grouped.put(category.value(), new ArrayList<>());
+        }
+
+        // 2. DB から、この利用者のタスクを 1 回で取る(position の昇順)
+        // 3. 1 件ずつ、自分の分類の入れ物に入れる(取得した順なので、各分類の中は position の昇順)
+        for (Task task : taskRepository.findAllByUserId(userId)) {
+            grouped.get(task.getCategory().value()).add(TaskResponse.from(task));
+        }
+        return grouped;
     }
 }
